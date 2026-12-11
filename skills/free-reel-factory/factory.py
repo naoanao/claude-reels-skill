@@ -1033,7 +1033,7 @@ def main():
     HIDE_AVATAR = a.no_avatar
     ENV = tool_env()
     script = Path(a.script).resolve()
-    name = script.stem + ("_縦" if a.vertical else "_横") + f"_{a.lang}"
+    name = script.stem + (T("_縦", "_vertical") if a.vertical else T("_横", "_wide")) + f"_{a.lang}"  # 手元の app.py は日本語の名前を読む＝既定は変えない
     out = Path(a.out).resolve() if a.out else REPO / "output" / "videos" / name
     proj = out / "project"
     W, H = (1080, 1920) if a.vertical else (1920, 1080)
@@ -1191,7 +1191,7 @@ def main():
     snap = run([NPX, "--yes", HF, "snapshot", "--at", ats], cwd=proj)
     sheet = re.search(r"(\S+contact-sheet\.jpg)", snap.stdout)
     if sheet:
-        shutil.copy(Path(sheet.group(1)) if Path(sheet.group(1)).is_absolute() else proj / sheet.group(1), out / "確認用_一覧.jpg")
+        shutil.copy(Path(sheet.group(1)) if Path(sheet.group(1)).is_absolute() else proj / sheet.group(1), out / T("確認用_一覧.jpg", "preview_all_scenes.jpg"))
 
     report = {
         "name": name,

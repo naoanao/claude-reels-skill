@@ -46,9 +46,9 @@ python factory.py sample_reel_en.csv --vertical --lang en --no-render   # check 
 python factory.py sample_reel_en.csv --vertical --lang en               # render the MP4
 ```
 
-Output (in the folder you run it from): `output/videos/<name>_縦_en/` (folder names are still Japanese in this version)
+Output (in the folder you run it from): `output/videos/<name>_vertical_en/`
 - `<name>.mp4` - the reel
-- `確認用_一覧.jpg` - one frame per scene; look at it before you post
+- `preview_all_scenes.jpg` - one frame per scene; look at it before you post
 - `report.json` - length, render time, loudness (LUFS), warnings
 
 ## The script table
@@ -77,7 +77,6 @@ leaves `basis` empty for you to fill, runs the check, and renders after you fill
 
 ## Honest limits (this version)
 
-- Error messages are in English. Output folder and preview file names are still in Japanese.
 - Voices use free Microsoft Edge TTS (needs internet). No voice cloning, no avatars of you.
 - It does not post anywhere. You post the MP4 yourself.
 - Skip the `link` scene type and the third (URL) part of `cta`: they point to the author's own short links.
