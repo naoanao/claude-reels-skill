@@ -28,12 +28,25 @@ Before it renders anything, it checks the script and stops when:
 
 Needs: Python 3.11+, Node.js 22+, FFmpeg/ffprobe, `pip install edge-tts numpy`.
 
+Install it as a Claude Code plugin:
+
+```
+/plugin marketplace add naoanao/claude-reels-skill
+/plugin install free-reel-factory@claude-reels-skill
+```
+
+Or with the skills CLI: `npx skills add naoanao/claude-reels-skill`
+
+Or run it by hand:
+
 ```bash
+git clone https://github.com/naoanao/claude-reels-skill
+cd claude-reels-skill/skills/free-reel-factory
 python factory.py sample_reel_en.csv --vertical --lang en --no-render   # check only (fast)
 python factory.py sample_reel_en.csv --vertical --lang en               # render the MP4
 ```
 
-Output: `output/videos/<name>_縦_en/` (folder names are still Japanese in this version)
+Output (in the folder you run it from): `output/videos/<name>_縦_en/` (folder names are still Japanese in this version)
 - `<name>.mp4` - the reel
 - `確認用_一覧.jpg` - one frame per scene; look at it before you post
 - `report.json` - length, render time, loudness (LUFS), warnings
@@ -58,7 +71,7 @@ Examples: `bars` -> `Price=5$｜Milk=-1.6$｜Left=3.1$` ; `steps` -> `Check｜Cu
 
 ## Use it from Claude Code
 
-Copy `SKILL.md` into `.claude/skills/free-reel-factory/` and ask:
+After installing (above), ask:
 "Make a 30-second reel explaining why our latte price went up." Claude writes the CSV,
 leaves `basis` empty for you to fill, runs the check, and renders after you fill it.
 

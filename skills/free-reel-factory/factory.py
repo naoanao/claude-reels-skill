@@ -10,7 +10,7 @@
 import argparse, asyncio, csv, glob, html, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent
+REPO = Path.cwd()  # videos and relative sources come from the folder you run it in
 FACTORY_DIR = Path(__file__).resolve().parent
 # 他のPCでも動くよう環境変数で差し替えられる（無料版の一式＝2026-12-11）。無ければ今までどおり
 ASSET_ROOT = Path(os.environ.get("VIDEO_FACTORY_ASSETS", str(Path(__file__).resolve().parent / "assets")))

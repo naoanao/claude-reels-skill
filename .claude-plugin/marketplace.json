@@ -1,0 +1,17 @@
+{
+  "name": "claude-reels-skill",
+  "owner": { "name": "naoanao" },
+  "metadata": {
+    "description": "Free AI reel generator from text for Claude Code. No watermark, no sign-up, runs locally.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "free-reel-factory",
+      "description": "Turn one idea into a vertical reel (Instagram Reels, TikTok, YouTube Shorts): CSV script to MP4 with voice, captions and motion graphics. Free, local, no watermark.",
+      "source": "./",
+      "strict": false,
+      "skills": ["./skills/free-reel-factory"]
+    }
+  ]
+}

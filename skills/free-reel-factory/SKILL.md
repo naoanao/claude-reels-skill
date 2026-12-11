@@ -10,9 +10,10 @@ description: Turn an idea into a vertical reel or 16:9 video with the local Free
    - Use only facts the user gave you. Do not add numbers, names or tools they did not mention.
    - **Leave `basis` empty.** If a scene has a number, tell the user which row needs its source.
    - Wrap any cell that contains a comma in double quotes.
-3. Run `python factory.py <name>.csv --vertical --lang en --no-render` and fix what it reports.
+3. `factory.py` sits in the same folder as this SKILL.md. Run it from the user's project folder (the video goes to `output/videos/` there):
+   `python <this skill folder>/factory.py <name>.csv --vertical --lang en --no-render` and fix what it reports.
 4. Show the user `確認用_一覧.jpg` (one frame per scene). Render only after they fill every `basis` and say go:
-   `python factory.py <name>.csv --vertical --lang en`
+   `python <this skill folder>/factory.py <name>.csv --vertical --lang en`
 5. Report the MP4 path and the length/loudness from `report.json`. Never post it yourself.
 
 Scene types and their `source` format are in README.md.
