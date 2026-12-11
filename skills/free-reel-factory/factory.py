@@ -87,6 +87,16 @@ class ScriptError(Exception):
     pass
 
 
+# エラー文の言語（2026-12-11 なお「英語版エラー文も作って」）。既定は日本語・無料版は書き出し時に英語へ
+UI_LANG = os.environ.get("VIDEO_FACTORY_UI", "en")
+
+
+def T(ja, en):
+    return en if UI_LANG == "en" else ja
+
+
+
+
 # ---------------- 道具の場所 ----------------
 def tool_env():
     env = os.environ.copy()
@@ -94,7 +104,7 @@ def tool_env():
     if not shutil.which("ffprobe"):
         hit = glob.glob(os.path.expanduser(r"~\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg*\*\bin\ffprobe.exe"))
         if not hit:
-            raise SystemExit("ffprobe が見つかりません。`winget install --id Gyan.FFmpeg -e --scope user` で入れてください。")
+            raise SystemExit(T("ffprobe が見つかりません。`winget install --id Gyan.FFmpeg -e --scope user` で入れてください。", "ffprobe was not found. Install FFmpeg (it includes ffprobe) and make sure it is on your PATH."))
         extra.append(str(Path(hit[0]).parent))
     env["PATH"] = os.pathsep.join(extra + [env["PATH"]])
     return env
@@ -117,7 +127,7 @@ def run(cmd, cwd=None, check=True, extra_env=None):
     cmd = [exe(cmd[0])] + list(cmd[1:])
     r = subprocess.run(cmd, cwd=cwd, env={**ENV, **(extra_env or {})}, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if check and r.returncode != 0:
-        raise SystemExit(f"失敗: {' '.join(map(str, cmd))}\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+        raise SystemExit(T(f"失敗: {' '.join(map(str, cmd))}\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}", f"Command failed: {' '.join(map(str, cmd))}\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"))
     return r
 
 
@@ -143,19 +153,19 @@ def read_script(path, lang):
             rd.fieldnames = [EN_COLS.get((c or "").strip().lower(), c) for c in rd.fieldnames]
         need = {"場面", "種類", "声"}
         if not need <= set(rd.fieldnames or []):
-            raise ScriptError(f"列が足りません: {need - set(rd.fieldnames or [])}（必要: 場面・種類・声 / scene, type, voice）")
+            raise ScriptError(T(f"列が足りません: {need - set(rd.fieldnames or [])}（必要: 場面・種類・声 / scene, type, voice）", f"Missing columns: {need - set(rd.fieldnames or [])} (required: scene, type, voice)"))
         for n, r in enumerate(rd, start=2):
             if None in r:
-                raise ScriptError(f"{n}行目: 列の数が見出しより多い（文中のカンマは \"…\" で囲む）")
+                raise ScriptError(T(f"{n}行目: 列の数が見出しより多い（文中のカンマは \"…\" で囲む）", f"Line {n}: more cells than column headers (wrap any text that contains a comma in \"double quotes\")"))
             r = {k: (v or "").strip() for k, v in r.items()}
             voice = r.get(f"声_{lang}") or r["声"]
             if not voice:
-                raise ScriptError(f"{n}行目: 声が空です")
+                raise ScriptError(T(f"{n}行目: 声が空です", f"Line {n}: the voice cell is empty"))
             if r["種類"] not in TYPES:
-                raise ScriptError(f"{n}行目: 種類「{r['種類']}」は使えません（{', '.join(sorted(TYPES))}）")
+                raise ScriptError(T(f"{n}行目: 種類「{r['種類']}」は使えません（{', '.join(sorted(TYPES))}）", f"Line {n}: unknown scene type \"{r['種類']}\" (use one of: {', '.join(sorted(TYPES))})"))
             char_val = r.get("キャラ", "")
             if char_val and char_val not in CHARACTERS:
-                raise ScriptError(f"{n}行目: キャラ「{char_val}」は使えません（{', '.join(sorted(CHARACTERS))}）")
+                raise ScriptError(T(f"{n}行目: キャラ「{char_val}」は使えません（{', '.join(sorted(CHARACTERS))}）", f"Line {n}: unknown character \"{char_val}\" (use one of: {', '.join(sorted(CHARACTERS))})"))
             v_name = r.get("声名") or r.get("voice_name") or r.get("声の種類") or ""
             if not v_name and char_val and char_val in CHAR_VOICES:
                 v_name = CHAR_VOICES[char_val].get(lang, CHAR_VOICES[char_val]["ja"])[0]
@@ -177,7 +187,7 @@ def read_script(path, lang):
                 "line": n,
             })
     if not rows:
-        raise ScriptError("場面が1つもありません")
+        raise ScriptError(T("場面が1つもありません", "The script has no scenes"))
     return rows
 
 
@@ -193,57 +203,57 @@ def check_script(rows, lang="ja"):
         text = " ".join([r["voice"], r["cap"], r["head"]] + extra_src)
         for w in BANNED:
             if w.lower() in text.lower():
-                errs.append(f"{r['line']}行目: 使えない言葉「{w}」")
+                errs.append(T(f"{r['line']}行目: 使えない言葉「{w}」", f"Line {r['line']}: banned word \"{w}\" (an overclaim; see BANNED in factory.py)"))
         nums = re.findall(r"\d", re.sub(r"\{[^}]*\}", "", text))
         if nums and not r["basis"]:
-            errs.append(f"{r['line']}行目: 数字があるのに「根拠」が空（測った値か出典を書く）")
+            errs.append(T(f"{r['line']}行目: 数字があるのに「根拠」が空（測った値か出典を書く）", f"Line {r['line']}: this scene has a number but the basis cell is empty (write where the number comes from: your own measurement or a source)"))
         char_val = r.get("char", "")
         if char_val and char_val in CHAR_VOICES:
             expected_voice = CHAR_VOICES[char_val].get(lang, CHAR_VOICES[char_val]["ja"])[0]
             v_name = r.get("voice_name", "")
             if v_name and v_name != expected_voice:
-                errs.append(f"{r['line']}行目: キャラ「{char_val}」の声は「{expected_voice}」である必要があります（指定: {v_name}）")
+                errs.append(T(f"{r['line']}行目: キャラ「{char_val}」の声は「{expected_voice}」である必要があります（指定: {v_name}）", f"Line {r['line']}: character \"{char_val}\" must use the voice \"{expected_voice}\" (you set: {v_name})"))
         if r["type"] == "code":
             try:
                 path, a, lines = code_lines(r["src"])
                 if not any(l.strip() for l in lines):
-                    errs.append(f"{r['line']}行目: 見せる行が全部空（行番号がずれていないか）")
+                    errs.append(T(f"{r['line']}行目: 見せる行が全部空（行番号がずれていないか）", f"Line {r['line']}: every line to show is empty (check the line numbers)"))
             except ScriptError as e:
-                errs.append(f"{r['line']}行目: {e}")
+                errs.append(T(f"{r['line']}行目: {e}", f"Line {r['line']}: {e}"))
         if r["type"] == "sheet":
             try:
                 sheet_spec(r["src"])
             except ScriptError as e:
-                errs.append(f"{r['line']}行目: {e}")
+                errs.append(T(f"{r['line']}行目: {e}", f"Line {r['line']}: {e}"))
         if r["type"] == "bars":
             try:
                 bars_spec(r["src"])
             except ScriptError as e:
-                errs.append(f"{r['line']}行目: {e}")
+                errs.append(T(f"{r['line']}行目: {e}", f"Line {r['line']}: {e}"))
         if r["type"] == "cta":
             try:
                 cta_spec(r["src"])
             except ScriptError as e:
-                errs.append(f"{r['line']}行目: {e}")
+                errs.append(T(f"{r['line']}行目: {e}", f"Line {r['line']}: {e}"))
         if r["type"] in ("screen", "shot", "aiimage") and not resolve(r["src"]).exists():
-            errs.append(f"{r['line']}行目: 素材のファイルが無い {r['src']}")
+            errs.append(T(f"{r['line']}行目: 素材のファイルが無い {r['src']}", f"Line {r['line']}: source file not found: {r['src']}"))
         if r["type"] in ("footage", "aivideo"):
             if not r["src"] or not resolve(r["src"]).exists():
-                errs.append(f"{r['line']}行目: 動画素材のファイルが無い {r['src']}")
+                errs.append(T(f"{r['line']}行目: 動画素材のファイルが無い {r['src']}", f"Line {r['line']}: video file not found: {r['src']}"))
             if not r["source_url"]:
-                errs.append(f"{r['line']}行目: footage は「出典」（URL）が必須です" if r["type"] == "footage" else f"{r['line']}行目: aivideo は「出典」（生成ジョブID）が必須です")
+                errs.append(T(f"{r['line']}行目: footage は「出典」（URL）が必須です", f"Line {r['line']}: footage needs a credit (the URL it came from)") if r["type"] == "footage" else T(f"{r['line']}行目: aivideo は「出典」（生成ジョブID）が必須です", f"Line {r['line']}: aivideo needs a credit (the generation job ID)"))
             if not r["license"]:
-                errs.append(f"{r['line']}行目: {r['type']} は「ライセンス」が必須です")
+                errs.append(T(f"{r['line']}行目: {r['type']} は「ライセンス」が必須です", f"Line {r['line']}: {r['type']} needs a license"))
         if r["type"] in ("numbers", "facts", "steps") and not r["src"]:
-            errs.append(f"{r['line']}行目: {r['type']} は素材が要る")
+            errs.append(T(f"{r['line']}行目: {r['type']} は素材が要る", f"Line {r['line']}: {r['type']} needs a source"))
         if r["type"] == "link":
             slug = r["src"].strip().lower()
             if not slug:
-                errs.append(f"{r['line']}行目: link は素材（短いURLの名前、例: food）が要る")
+                errs.append(T(f"{r['line']}行目: link は素材（短いURLの名前、例: food）が要る", f"Line {r['line']}: the link scene type only works with the author's own short links; use another scene type"))
             else:
                 links = load_short_links()
                 if slug not in links:
-                    errs.append(f"{r['line']}行目: 短いURL「{r['src']}」は ai-marketing-app/lib/short-links.json に登録されていません")
+                    errs.append(T(f"{r['line']}行目: 短いURL「{r['src']}」は ai-marketing-app/lib/short-links.json に登録されていません", f"Line {r['line']}: short link \"{r['src']}\" is not registered (the link scene type only works with the author's own short links)"))
     if errs:
         raise ScriptError("\n".join(errs))
 
@@ -259,40 +269,40 @@ def bars_spec(spec):
     """bars の素材「売値=1000円｜食材=-320円｜残る粗利=680円」（2〜8個）を読む。"""
     import math
     if not isinstance(spec, str):
-        raise ScriptError("bars の素材が不正です")
+        raise ScriptError(T("bars の素材が不正です", "bars: the source is not valid"))
     items = [x.strip() for x in spec.split("｜") if x.strip()]
     if len(items) < 2 or len(items) > 8:
-        raise ScriptError("bars の素材は「項目=数値｜項目=数値」（2〜8個）が要る")
+        raise ScriptError(T("bars の素材は「項目=数値｜項目=数値」（2〜8個）が要る", "bars: write the source as Item=Value｜Item=Value (2 to 8 items, separated by ｜)"))
     out = []
     for it in items:
         k, sep, v = it.partition("=")
         if not sep or not k.strip() or not v.strip():
-            raise ScriptError(f"bars の項目「{it}」は「名前=数値」の形で書く")
+            raise ScriptError(T(f"bars の項目「{it}」は「名前=数値」の形で書く", f"bars: write the item \"{it}\" as Name=Value"))
         m = re.fullmatch(r"([+-]?)\s*[$¥€£]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*([^\d]*)", v.strip())
         if not m:
-            raise ScriptError(f"bars の値「{v}」は数値＋単位（例: 1000円, -320円, 30分）で書いてください")
+            raise ScriptError(T(f"bars の値「{v}」は数値＋単位（例: 1000円, -320円, 30分）で書いてください", f"bars: write the value \"{v}\" as a number with a unit (for example 5$, -1.6$, 30min)"))
         num_val = float((m.group(1) + m.group(2)).replace(",", ""))
         if not math.isfinite(num_val) or abs(num_val) > 1_000_000_000_000:
-            raise ScriptError(f"bars の値「{v}」が範囲外です")
+            raise ScriptError(T(f"bars の値「{v}」が範囲外です", f"bars: the value \"{v}\" is out of range"))
         out.append((k.strip(), num_val, v.strip()))
     if all(v == 0 for _, v, _ in out):
-        raise ScriptError("bars の値がすべて0です")
+        raise ScriptError(T("bars の値がすべて0です", "bars: every value is 0"))
     return out
 
 
 def cta_spec(spec):
     """cta の素材「次回予告・シリーズ｜コメントへの問いかけ（｜短いURL名）」を読む。"""
     if not isinstance(spec, str):
-        raise ScriptError("cta の素材が不正です")
+        raise ScriptError(T("cta の素材が不正です", "cta: the source is not valid"))
     parts = [x.strip() for x in spec.split("｜")]
     if len(parts) < 2 or len(parts) > 3 or not parts[0] or not parts[1]:
-        raise ScriptError("cta の素材は「次回予告・シリーズ｜コメントへの問いかけ」または「次回予告｜問いかけ｜短いURL名」が要る")
+        raise ScriptError(T("cta の素材は「次回予告・シリーズ｜コメントへの問いかけ」または「次回予告｜問いかけ｜短いURL名」が要る", "cta: write the source as Next episode｜Question for the comments (two parts separated by ｜)"))
     if len(parts) == 3 and not parts[2]:
-        raise ScriptError("cta の3つ目の項目（短いURL名）が空です")
+        raise ScriptError(T("cta の3つ目の項目（短いURL名）が空です", "cta: the third part is empty; leave it out (it is only for the author's own short links)"))
     slug = parts[2].lower() if len(parts) == 3 else ""
     if slug:
         if not re.fullmatch(r"[a-z0-9_-]{1,60}", slug) or slug not in load_short_links():
-            raise ScriptError(f"短いURL「{parts[2]}」は ai-marketing-app/lib/short-links.json に登録されていません")
+            raise ScriptError(T(f"短いURL「{parts[2]}」は ai-marketing-app/lib/short-links.json に登録されていません", f"cta: short link \"{parts[2]}\" is not registered; leave the third part out (it is only for the author's own short links)"))
     return parts[0], parts[1], slug
 
 
@@ -301,16 +311,16 @@ def sheet_spec(spec):
     値と式は表のファイルからそのまま取る（作り物の数字を画面に描かないため）。値は計算済みの表が要る。"""
     parts = [x.strip() for x in spec.split("|") if x.strip()]
     if len(parts) < 2:
-        raise ScriptError("sheet の素材は「表.xlsx|範囲|focus=セル|fill=範囲|hide=範囲,範囲」")
+        raise ScriptError(T("sheet の素材は「表.xlsx|範囲|focus=セル|fill=範囲|hide=範囲,範囲」", "sheet: write the source as file.xlsx|range|focus=cell|fill=range|hide=range,range"))
     path, rng = parts[0], parts[1]
     p = resolve(path)
     if not p.exists():
-        raise ScriptError(f"表のファイルが無い {path}")
+        raise ScriptError(T(f"表のファイルが無い {path}", f"sheet: spreadsheet not found: {path}"))
     opt = {}
     for x in parts[2:]:
         k, _, v = x.partition("=")
         if k not in ("focus", "fill", "hide"):
-            raise ScriptError(f"sheet の指定「{k}」は使えません（focus / fill / hide）")
+            raise ScriptError(T(f"sheet の指定「{k}」は使えません（focus / fill / hide）", f"sheet: unknown option \"{k}\" (use focus, fill or hide)"))
         opt[k] = v.strip()
     from openpyxl import load_workbook
     try:
@@ -320,9 +330,9 @@ def sheet_spec(spec):
     except ScriptError:
         raise
     except Exception as e:
-        raise ScriptError(f"表を読めません {path}: {e}")
+        raise ScriptError(T(f"表を読めません {path}: {e}", f"sheet: cannot read the spreadsheet {path}: {e}"))
     if len(cells) > 80:
-        raise ScriptError("sheet の範囲が広すぎます（80マスまで）")
+        raise ScriptError(T("sheet の範囲が広すぎます（80マスまで）", "sheet: the range is too large (80 cells at most)"))
     hide = set()
     for h in [x for x in opt.get("hide", "").split(",") if x]:
         hide |= set(_cells(h))
@@ -330,11 +340,11 @@ def sheet_spec(spec):
     fill_cells = _cells(opt["fill"]) if opt.get("fill") else []
     for c in ([focus] if focus else []) + fill_cells:
         if c not in cells:
-            raise ScriptError(f"{c} が範囲 {rng} の外です")
+            raise ScriptError(T(f"{c} が範囲 {rng} の外です", f"sheet: {c} is outside the range {rng}"))
         if not str(ws_f[c].value or "").startswith("="):
-            raise ScriptError(f"{c} に式がありません（focus と fill は式のセル）")
+            raise ScriptError(T(f"{c} に式がありません（focus と fill は式のセル）", f"sheet: {c} has no formula (focus and fill must be formula cells)"))
         if ws_v[c].value is None:
-            raise ScriptError(f"{c} の計算結果が空です（LibreOffice で計算して書き込んだ表を使う）")
+            raise ScriptError(T(f"{c} の計算結果が空です（LibreOffice で計算して書き込んだ表を使う）", f"sheet: {c} has no calculated value (open and save the file in Excel or LibreOffice first)"))
 
     def show(c):
         v = ws_v[c].value
@@ -359,24 +369,24 @@ def code_lines(spec):
     m1 = re.fullmatch(r"(.+?)@(.+)\+(\d+)", spec)
     m2 = re.fullmatch(r"(.+):(\d+)-(\d+)", spec)
     if not (m1 or m2):
-        raise ScriptError("code の素材は「ファイル@探す文字列+行数」か「ファイル:開始行-終了行」")
+        raise ScriptError(T("code の素材は「ファイル@探す文字列+行数」か「ファイル:開始行-終了行」", "code: write the source as file@text-to-find+lines or file:first-last"))
     path = (m1 or m2).group(1)
     p = resolve(path)
     if not p.exists():
-        raise ScriptError(f"ファイルが無い {path}")
+        raise ScriptError(T(f"ファイルが無い {path}", f"code: file not found: {path}"))
     all_lines = p.read_text(encoding="utf-8").splitlines()
     if m1:
         hits = [i for i, l in enumerate(all_lines) if m1.group(2) in l]
         if len(hits) != 1:
-            raise ScriptError(f"「{m1.group(2)}」が {path} に {len(hits)} か所（1か所にしぼれる文字列にする）")
+            raise ScriptError(T(f"「{m1.group(2)}」が {path} に {len(hits)} か所（1か所にしぼれる文字列にする）", f"code: \"{m1.group(2)}\" appears {len(hits)} times in {path} (use text that appears only once)"))
         a, n = hits[0] + 1, int(m1.group(3))
         b = a + n - 1
     else:
         a, b = int(m2.group(2)), int(m2.group(3))
     if b < a or b - a > 9:
-        raise ScriptError("見せる行は1〜10行（スマホで読める量）")
+        raise ScriptError(T("見せる行は1〜10行（スマホで読める量）", "code: show 1 to 10 lines (what fits on a phone)"))
     if len(all_lines) < b:
-        raise ScriptError(f"{path} に {b} 行目が無い")
+        raise ScriptError(T(f"{path} に {b} 行目が無い", f"code: {path} has no line {b}"))
     return path, a, all_lines[a - 1:b]
 
 
@@ -410,7 +420,7 @@ async def make_voices(rows, lang, adir, fills, voice_opt="edge"):
             import edge_tts
             await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(mp3))
         else:
-            raise ScriptError(f"未対応または枠切れの声です: {voice_opt}")
+            raise ScriptError(T(f"未対応または枠切れの声です: {voice_opt}", f"Voice engine not supported: {voice_opt}"))
         r["dur"] = round(probe_dur(mp3), 3)
 
 
@@ -418,7 +428,7 @@ def fill(s, fills):
     for k, v in fills.items():
         s = s.replace("{" + k + "}", v)
     if re.search(r"\{[^}]+\}", s):
-        raise ScriptError(f"埋められない差し込みがあります: {s}（前回の書き出し時間などは、記録が無いと使えません）")
+        raise ScriptError(T(f"埋められない差し込みがあります: {s}（前回の書き出し時間などは、記録が無いと使えません）", f"Placeholder could not be filled: {s} (values such as the last render time need an earlier render)"))
     return s
 
 
@@ -1174,7 +1184,7 @@ def main():
     warns = [f"{sec}:{f['code']}:{f['message'][:140]}" for sec, v in j.items() if isinstance(v, dict) and "findings" in v
              for f in v["findings"] if f["severity"] == "warning"]
     if errors:
-        raise SystemExit("HyperFrames の検査でエラー:\n" + "\n".join(errors))
+        raise SystemExit(T("HyperFrames の検査でエラー:\n", "HyperFrames check found errors:\n") + "\n".join(errors))
 
     # 確認用の一覧
     ats = ",".join(f"{starts[r['id']] + r['slot'] * 0.75:.2f}" for r in rows)
@@ -1207,7 +1217,7 @@ def main():
             "slot": r["slot"],
         } for r in rows],
         "characters_used": list({r["char"] for r in rows if r["char"]}),
-        "music_credits": "不要（なお決定 2026-10-24）",
+        "music_credits": T("不要（なお決定 2026-10-24）", "none needed"),
         "check_warnings": warns,
         "script": str(script),
     }
@@ -1224,9 +1234,9 @@ def main():
         tp_match = re.search(r"Input True Peak:\s*(-?[\d.]+)", loud_res)
         problems = []
         if abs(dur - TOTAL) > 0.6:
-            problems.append(f"長さが合わない（想定{TOTAL:.1f}秒・実際{dur:.1f}秒）")
+            problems.append(T(f"長さが合わない（想定{TOTAL:.1f}秒・実際{dur:.1f}秒）", f"Wrong length (expected {TOTAL:.1f} s, got {dur:.1f} s)"))
         if "codec_type=audio" not in streams:
-            problems.append("音が入っていない")
+            problems.append(T("音が入っていない", "No audio in the file"))
         
         # A8: Premiere XML 出力
         xml_path = None
@@ -1236,7 +1246,7 @@ def main():
                 export_silence_cut_xml(media_path=str(mp4), output_xml_path=str(xml_p))
                 xml_path = str(xml_p)
             except Exception as e:
-                problems.append(f"Premiere XML書き出し失敗: {e}")
+                problems.append(T(f"Premiere XML書き出し失敗: {e}", f"Premiere XML export failed: {e}"))
 
         report.update({
             "mp4": str(mp4),
@@ -1261,4 +1271,4 @@ if __name__ == "__main__":
     try:
         main()
     except ScriptError as e:
-        sys.exit(f"台本の誤り:\n{e}")
+        sys.exit(T(f"台本の誤り:\n{e}", f"Script error:\n{e}"))

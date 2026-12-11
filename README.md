@@ -77,7 +77,7 @@ leaves `basis` empty for you to fill, runs the check, and renders after you fill
 
 ## Honest limits (this version)
 
-- Error messages and output folder names are in Japanese. English messages are next.
+- Error messages are in English. Output folder and preview file names are still in Japanese.
 - Voices use free Microsoft Edge TTS (needs internet). No voice cloning, no avatars of you.
 - It does not post anywhere. You post the MP4 yourself.
 - Skip the `link` scene type and the third (URL) part of `cta`: they point to the author's own short links.
