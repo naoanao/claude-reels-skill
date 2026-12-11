@@ -8,6 +8,7 @@ A Claude Code skill that turns one idea into a vertical reel (Instagram Reels, T
 - 1 CSV in, 1 MP4 out. No editing app.
 
 **Watch a sample reel made with it:** https://huggingface.co/spaces/nao1026/claude-reels-skill
+
 **How it works, step by step, and its limits:** https://growl-ai.com/guides/claude-reels-skill
 
 
