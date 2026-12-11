@@ -7,6 +7,8 @@ A Claude Code skill that turns one idea into a vertical reel (Instagram Reels, T
 - A 23-second vertical reel rendered in 86 seconds on an ordinary laptop (our test, Dec 2026).
 - 1 CSV in, 1 MP4 out. No editing app.
 
+**Watch a sample reel made with it:** https://huggingface.co/spaces/nao1026/claude-reels-skill
+
 
 Write one CSV. Get a vertical reel (or a 16:9 video) with voice, captions, motion graphics and a time bar.
 Runs on your own computer. No subscription, no API bill, no upload of your footage to anyone.
